@@ -51,8 +51,8 @@ function restFetch(db) {
       for (const [key, value] of url.searchParams) {
         if (['select', 'order', 'limit'].includes(key)) continue;
         if (!value.startsWith('eq.')) throw new Error('Unsupported test filter');
-        const literal = value.slice(3);
-        values.push(literal.startsWith('"') ? JSON.parse(literal) : literal.replaceAll('\\"', '"'));
+        // PostgREST treats top-level eq values literally, including quotes and backslashes.
+        values.push(value.slice(3));
         filters.push(`${identifier(key)} = $${values.length}`);
       }
       const where = filters.length ? ' where ' + filters.join(' and ') : '';

@@ -81,6 +81,26 @@ test('employee CRUD, archive/restore and asset lifecycle preserve originals and 
   assert.equal((await db.query('select count(*)::int as count from inventory_employees')).rows[0].count, 2);
 });
 
+test('an employee listed in the directory can receive an asset using their exact ID', async t => {
+  const empId = 'CFT/E146';
+  const db = await makeDb([{ id: 'source-146', employee_id: empId, name: 'Existing Employee' }]);
+  const oldFetch = global.fetch;
+  global.fetch = restFetch(db);
+  t.after(async () => { global.fetch = oldFetch; await db.close(); });
+  await db.exec(migration);
+  await db.exec(`insert into items values ('IT-1', 2, 0, 'Available')`);
+
+  const employee = (await list()).employees.find(employee => employee.empId === empId);
+  assert.ok(employee);
+  const result = await action('assignAsset', {
+    id: 'assignment-146', empId: employee.empId, itemId: 'IT-1',
+    itemName: 'Laptop', assignedDate: '2026-12-01'
+  });
+  assert.equal(result.success, true, result.error);
+  assert.equal((await list()).assets.find(asset => asset.id === result.id).empId, empId);
+  assert.equal((await db.query('select "In Use Qty" as qty from items')).rows[0].qty, 1);
+});
+
 test('before migration records remain readable and management fails explicitly', async t => {
   const db = await makeDb(source);
   const oldFetch = global.fetch; global.fetch = restFetch(db);

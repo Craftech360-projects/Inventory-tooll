@@ -2,8 +2,8 @@ const { select, insert, update } = require('../supabase-client');
 const { normalizeEmployee, normalizeAssets } = require('./employee-records');
 const TABLE = 'inventory_employees';
 const MIGRATION_MESSAGE = 'Employee management needs database-inventory-employees-plan.sql applied in Supabase first. Existing records have not been changed.';
-// Quote filter values so punctuation in an existing employee ID stays literal.
-const eq = value => `eq."${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+// Top-level PostgREST eq values are literal; URLSearchParams handles URL encoding.
+const eq = value => `eq.${value}`;
 
 function isMissingTable(error) {
   return /inventory_employees/.test(error.message) && /schema cache|does not exist|could not find/i.test(error.message);

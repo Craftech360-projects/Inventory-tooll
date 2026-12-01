@@ -114,6 +114,30 @@ test('page controls create, edit, archive, filter, export and restore through HT
   assert.equal((await db.query('select count(*)::int as count from employee_assets')).rows[0].count,1);
 });
 
+test('assignment form saves the selected employee and asset through HTTP and PostgreSQL', async t => {
+  const {db,window,document,errors} = await setup(t);
+  await db.exec(`alter table items add column "Item Name" text, add column "Category" text;
+    insert into items ("Item ID", "Item Name", "Category", "Quantity", "In Use Qty", "Status")
+      values ('IT-1', 'Test Laptop', 'IT Assets', 2, 0, 'Available')`);
+  await window.loadData();
+  document.getElementById('assignAssetButton').click();
+  document.getElementById('assignEmployeeSearch').focus();
+  document.querySelector('#assignEmployeeResults button').click();
+  document.getElementById('assignItemSearch').focus();
+  document.querySelector('#assignItemResults button').click();
+  document.getElementById('assignSerialNo').value = 'TEST-146';
+  document.querySelector('#assignAssetForm button[type="submit"]').click();
+  await until(() => document.getElementById('employeeDetailView').classList.contains('active'));
+
+  const assignment = (await db.query("select * from employee_assets where status = 'Active'")).rows[0];
+  assert.equal(assignment.employee_id, 'EMP-1');
+  assert.equal(assignment.item_id, 'IT-1');
+  assert.equal(assignment.serial_no, 'TEST-146');
+  assert.equal((await db.query('select "In Use Qty" as qty from items')).rows[0].qty, 1);
+  assert.match(document.getElementById('employeeDetailContent').textContent, /Test Laptop/);
+  assert.deepEqual(errors, []);
+});
+
 test('page preserves the employee list and clearly disables management until SQL is applied', async t => {
   const {document,errors}=await setup(t,false);
   assert.equal(document.querySelectorAll('#employeesList .employee-card').length,1);
